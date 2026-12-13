@@ -3,7 +3,7 @@
 // Cache-first for the app's own files. When you change any file and publish, bump
 // CACHE_VERSION so visitors get the new version (the old cache is deleted on activate).
 
-const CACHE_VERSION = 'tonnetz-v2';
+const CACHE_VERSION = 'tonnetz-v3';
 
 // Paths are relative to this file, so the site works under /<repo-name>/ on GitHub Pages.
 const FILES = [

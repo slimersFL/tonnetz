@@ -77,8 +77,34 @@ function beginGesture(zone, { fromKeys = false } = {}) {
 }
 
 const hint = document.getElementById('unlock-hint');
+let hintTimer = null;
 function ensureAudio() {
-  return engine.start().then(() => hint.classList.add('hidden'));
+  // If the browser hasn't let sound start within a second, say so plainly.
+  if (!engine.started && !hintTimer) {
+    hintTimer = setTimeout(() => {
+      if (!engine.started) {
+        hint.textContent = 'Tap again to turn on sound';
+        hint.classList.remove('hidden');
+      }
+    }, 1000);
+  }
+  return engine.start().then(() => {
+    clearTimeout(hintTimer);
+    hint.classList.add('hidden');
+  });
+}
+
+// Phones (Android Chrome, iOS Safari) only let a page start sound on certain events:
+// a finger lifting, a click or a key, but not a finger touching down. Pointer input
+// starts the engine on touch-down, so also ask the browser to resume audio on these
+// events until it is running. A pending start then completes.
+const kickAudio = () => {
+  if (T().getContext().state === 'running') return;
+  T().start().catch(() => {});
+  ensureAudio().catch(() => {});
+};
+for (const type of ['pointerup', 'touchend', 'click', 'keydown']) {
+  document.addEventListener(type, kickAudio, { capture: true, passive: true });
 }
 
 function setActive(key, zone) {
