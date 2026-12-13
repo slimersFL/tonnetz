@@ -1,0 +1,9 @@
+{
+  "name": "tonnetz",
+  "private": true,
+  "type": "module",
+  "description": "Tonnetz grid instrument. No build step: this file only exists so the optional tests can run with `npm test`.",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tonnetz</title>
+  <meta name="claude:search" content="A playable Tonnetz grid instrument: a triangular lattice of note names where tapping a point plays a note, an edge plays an interval and a triangle plays a major or minor chord. Choose synth, piano or guitar and strum, flam or arpeggiate modes. Works with mouse, multi-touch and computer keyboard. A music-theory toy like a hexagonal or isomorphic keyboard.">
+  <meta name="description" content="A playable Tonnetz grid: tap points, edges and triangles to play notes, intervals and chords.">
+  <meta name="theme-color" content="#5b5bd6">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Set the theme before first paint to avoid a flash.
+    (function () {
+      var t = 'system';
+      try { t = (JSON.parse(localStorage.getItem('tonnetz.settings.v1')) || {}).theme || 'system'; } catch (e) {}
+      if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="brand">Tonnetz</h1>
+
+    <label class="pill-select" title="Instrument">
+      <span class="sr-only">Instrument</span>
+      <select id="instrument" data-key="instrument">
+        <option value="synth">Synth</option>
+        <option value="piano">Piano</option>
+        <option value="guitar">Guitar</option>
+      </select>
+    </label>
+
+    <label class="pill-select" title="Play mode">
+      <span class="sr-only">Play mode</span>
+      <select id="mode" data-key="mode">
+        <option value="together">Together</option>
+        <option value="strum">Strum</option>
+        <option value="flam">Flam</option>
+        <option value="arpeggiate">Arpeggiate</option>
+      </select>
+    </label>
+
+    <div class="transport" role="group" aria-label="Recording">
+      <button id="rec-btn" class="icon-btn rec" type="button" title="Record" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/></svg>
+        <span class="sr-only">Record</span>
+      </button>
+      <button id="play-btn" class="icon-btn" type="button" title="Play recording" aria-pressed="false" disabled>
+        <svg class="i-play" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <svg class="i-stop" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg>
+        <span class="sr-only">Play recording</span>
+      </button>
+    </div>
+
+    <div class="spacer"></div>
+
+    <div class="segmented" role="group" aria-label="Input mode">
+      <button type="button" data-input="desktop" title="Desktop mode: one cursor">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3l12 9-5.5 1.2L15.5 20l-2.6 1.1-3-6.8L6 18z"/></svg>
+        <span class="label">Desktop</span>
+      </button>
+      <button type="button" data-input="touch" title="Touch mode: many fingers">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3.5a1.75 1.75 0 0 1 3.5 0V11l4.3.9a2 2 0 0 1 1.6 2.2l-.7 5.4A2.5 2.5 0 0 1 16.2 22h-5a2.5 2.5 0 0 1-2-1l-4-5.4a1.6 1.6 0 0 1 2.3-2.2L10 15z"/></svg>
+        <span class="label">Touch</span>
+      </button>
+    </div>
+
+    <button id="settings-btn" class="icon-btn" type="button" title="Settings" aria-controls="drawer" aria-expanded="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>
+      <span class="sr-only">Settings</span>
+    </button>
+  </header>
+
+  <main id="stage">
+    <canvas id="grid" aria-label="Tonnetz grid instrument"></canvas>
+    <div id="unlock-hint" class="hint">Tap or click to enable sound</div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <div id="scrim" class="scrim" hidden></div>
+
+  <aside id="drawer" class="drawer" aria-label="Settings" aria-hidden="true" inert>
+    <div class="drawer-head">
+      <h2>Settings</h2>
+      <button id="drawer-close" class="icon-btn" type="button" title="Close settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <span class="sr-only">Close</span>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Contextual: synth -->
+      <section data-when="instrument=synth">
+        <h3>Synth</h3>
+        <label class="row"><span>Preset</span>
+          <select data-key="synth.preset">
+            <option value="pad">Pad</option>
+            <option value="pluck">Pluck</option>
+            <option value="lead">Lead</option>
+            <option value="bass">Bass</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <label class="row"><span>Wave</span>
+          <select data-key="synth.wave">
+            <option value="sine">Sine</option>
+            <option value="triangle">Triangle</option>
+            <option value="sawtooth">Sawtooth</option>
+            <option value="square">Square</option>
+          </select>
+        </label>
+        <div class="adsr">
+          <label class="row"><span>Attack</span><input type="range" data-key="synth.attack" min="0.001" max="2" step="0.001"><output data-for="synth.attack" data-format="s"></output></label>
+          <label class="row"><span>Decay</span><input type="range" data-key="synth.decay" min="0.01" max="3" step="0.01"><output data-for="synth.decay" data-format="s"></output></label>
+          <label class="row"><span>Sustain</span><input type="range" data-key="synth.sustain" min="0" max="1" step="0.01"><output data-for="synth.sustain" data-format="pct1"></output></label>
+          <label class="row"><span>Release</span><input type="range" data-key="synth.release" min="0.01" max="4" step="0.01"><output data-for="synth.release" data-format="s"></output></label>
+        </div>
+        <label class="row"><span>Cutoff</span><input type="range" data-key="synth.cutoff" min="100" max="8000" step="10"><output data-for="synth.cutoff" data-format="hz"></output></label>
+        <label class="row"><span>Resonance</span><input type="range" data-key="synth.resonance" min="0.1" max="12" step="0.1"><output data-for="synth.resonance" data-format="q"></output></label>
+        <label class="row"><span>Unison</span><input type="range" data-key="synth.voices" min="1" max="4" step="1"><output data-for="synth.voices" data-format="voices"></output></label>
+        <label class="row"><span>Detune</span><input type="range" data-key="synth.spread" min="0" max="50" step="1"><output data-for="synth.spread" data-format="cents"></output></label>
+      </section>
+
+      <!-- Contextual: flam -->
+      <section data-when="mode=flam">
+        <h3>Flam</h3>
+        <label class="row"><span>Gap</span><input type="range" data-key="flamGap" min="10" max="150" step="1"><output data-for="flamGap" data-format="ms"></output></label>
+      </section>
+
+      <!-- Contextual: arpeggiate -->
+      <section data-when="mode=arpeggiate">
+        <h3>Arpeggiate</h3>
+        <label class="row"><span>Tempo</span><input type="range" data-key="arp.bpm" min="40" max="240" step="1"><output data-for="arp.bpm" data-format="bpm"></output></label>
+        <label class="row"><span>Pattern</span>
+          <select data-key="arp.pattern">
+            <option value="up">Up</option>
+            <option value="down">Down</option>
+            <option value="updown">Up-Down</option>
+            <option value="random">Random</option>
+          </select>
+        </label>
+        <label class="row"><span>Rate</span>
+          <select data-key="arp.rate">
+            <option value="8n">1/8</option>
+            <option value="16n">1/16</option>
+            <option value="8t">1/8 triplet</option>
+            <option value="16t">1/16 triplet</option>
+          </select>
+        </label>
+        <label class="row"><span>Octaves</span>
+          <select data-key="arp.span" data-type="number">
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="3">3</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <h3>Grid</h3>
+        <label class="row"><span>Octave</span><input type="range" data-key="octave" min="-2" max="2" step="1"><output data-for="octave" data-format="oct"></output></label>
+        <label class="row"><span>Cell size</span>
+          <select data-key="gridSize">
+            <option value="small">Small</option>
+            <option value="medium">Medium</option>
+            <option value="large">Large</option>
+          </select>
+        </label>
+        <label class="row check"><span>Chord names</span><input type="checkbox" data-key="showChords"></label>
+        <label class="row check"><span>Use flats (♭)</span><input type="checkbox" data-key="flats"></label>
+      </section>
+
+      <section>
+        <h3>Sound</h3>
+        <label class="row"><span>Volume</span><input type="range" data-key="volume" min="0" max="100" step="1"><output data-for="volume" data-format="pct"></output></label>
+        <label class="row"><span>Reverb</span><input type="range" data-key="reverb" min="0" max="100" step="1"><output data-for="reverb" data-format="pct"></output></label>
+      </section>
+
+      <section>
+        <h3>Appearance</h3>
+        <label class="row"><span>Theme</span>
+          <select data-key="theme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+      </section>
+
+      <section>
+        <button id="reset-btn" class="text-btn" type="button">Reset to defaults</button>
+      </section>
+
+      <section class="about">
+        <h3>About</h3>
+        <p>The Tonnetz ("tone network") lays notes out so that moving right goes up a fifth and moving up-right goes up a major third. Every upward triangle is a major chord and every downward triangle is a minor chord.</p>
+        <p>Tap a <strong>point</strong> for one note, an <strong>edge</strong> for two, or the middle of a <strong>triangle</strong> for its chord.</p>
+        <p class="keys-help">Keyboard (desktop mode): each letter key plays the chord of the triangle marked with its key cap (G is C major, F is A minor, H is E minor to start). Hold several keys to stack chords; arrow keys move the keys around the grid.</p>
+        <p class="credits">Sound by <a href="https://tonejs.github.io/" target="_blank" rel="noopener">Tone.js</a> (MIT licence). All instruments are synthesized; no samples are used.</p>
+      </section>
+    </div>
+  </aside>
+
+  <script src="vendor/tone.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
